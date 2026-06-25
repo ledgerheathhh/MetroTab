@@ -1,55 +1,24 @@
-export type TileSize = '1x1' | '2x2' | '4x2' | '4x4'
+export type TileSize = 'small' | 'medium' | 'wide' | 'large'
 
-export type TileType = 'shortcut' | 'clock' | 'weather' | 'todo'
+export type TileKind = 'shortcut' | 'search' | 'clock' | 'note' | 'weather' | 'pomodoro'
 
-export interface ShortcutContent {
-  title: string
-  url: string
-  icon?: string
-  bgColor?: string
-  description?: string
-}
-
-export interface TodoItem {
+export interface MetroTile {
   id: string
-  text: string
-  done: boolean
-}
-
-export interface TodoContent {
+  kind: TileKind
   title: string
-  items: TodoItem[]
-  bgColor?: string
-}
-
-export interface ClockContent {
-  title?: string
-  timezone?: string
-  bgColor?: string
-}
-
-export interface WeatherContent {
-  title: string
+  subtitle?: string
+  icon: string
+  color: string
+  size: TileSize
+  order: number
+  url?: string
+  note?: string
   temperature?: string
   weatherText?: string
-  bgColor?: string
-}
-
-export type TileContent = ShortcutContent | TodoContent | ClockContent | WeatherContent
-
-export interface TileItem {
-  id: string
-  type: TileType
-  size: TileSize
-  x: number
-  y: number
-  w: number
-  h: number
-  content: TileContent
 }
 
 export interface BoardExportData {
   version: 1
   exportedAt: string
-  tiles: TileItem[]
+  tiles: MetroTile[]
 }
