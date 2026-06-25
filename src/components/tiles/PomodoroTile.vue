@@ -97,7 +97,7 @@ function handleReset() {
         @click="handleAction"
       >
         <Icon
-          v-if="!timer || timer.value.phase === 'idle' || timer.value.paused"
+          v-if="!timer || timer.phase === 'idle' || timer.paused"
           icon="lucide:play"
           class="size-5"
         />
