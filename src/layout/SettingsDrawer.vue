@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Icon } from '@iconify/vue'
 import { useBoardStore } from '@/stores/board'
 import { useConfigStore } from '@/stores/config'
 import type { AppConfig, SearchEngine } from '@/types/config'
-import type { TileItem } from '@/types/tile'
 
 const props = defineProps<{
   open: boolean
@@ -48,8 +48,8 @@ function onImport(event: Event) {
     try {
       const text = String(reader.result || '')
       const parsed = JSON.parse(text) as {
-        board?: { tiles?: TileItem[] }
-        config?: { config?: AppConfig }
+        board?: { tiles?: unknown }
+        config?: { config?: unknown }
       }
 
       if (parsed.board?.tiles) {
@@ -66,22 +66,31 @@ function onImport(event: Event) {
 
   reader.readAsText(file)
 }
+
+function resetAll() {
+  if (!window.confirm('Reset all tiles and settings?')) return
+
+  boardStore.resetBoard()
+  configStore.resetConfig()
+}
 </script>
 
 <template>
   <div v-if="props.open" class="fixed inset-0 z-40 bg-slate-950/50" @click.self="emit('close')">
-    <aside class="absolute right-0 top-0 h-full w-full max-w-sm overflow-y-auto bg-white p-5 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+    <aside class="absolute right-0 top-0 h-full w-full max-w-sm overflow-y-auto bg-white p-5 text-slate-800 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
       <header class="mb-4 flex items-center justify-between">
         <h2 class="text-xl font-semibold">Settings</h2>
-        <button class="metro-btn" type="button" @click="emit('close')">Close</button>
+        <button class="metro-icon-btn" type="button" aria-label="Close settings" @click="emit('close')">
+          <Icon icon="lucide:x" class="size-4" />
+        </button>
       </header>
 
       <section class="space-y-3 border-b border-slate-200 pb-4 dark:border-slate-700">
         <h3 class="font-medium">Theme</h3>
         <div class="flex gap-2">
-          <button class="metro-btn" type="button" @click="configStore.setTheme('light')">Light</button>
-          <button class="metro-btn" type="button" @click="configStore.setTheme('dark')">Dark</button>
-          <button class="metro-btn" type="button" @click="configStore.toggleTheme()">Toggle</button>
+          <button class="metro-btn text-slate-700 dark:text-white" type="button" @click="configStore.setTheme('light')">Light</button>
+          <button class="metro-btn text-slate-700 dark:text-white" type="button" @click="configStore.setTheme('dark')">Dark</button>
+          <button class="metro-btn text-slate-700 dark:text-white" type="button" @click="configStore.toggleTheme()">Toggle</button>
         </div>
       </section>
 
@@ -135,8 +144,12 @@ function onImport(event: Event) {
       <section class="space-y-3 py-4">
         <h3 class="font-medium">Backup</h3>
         <div class="flex gap-2">
-          <button class="metro-btn-primary" type="button" @click="exportAll">Export JSON</button>
-          <label class="metro-btn cursor-pointer">
+          <button class="metro-btn-primary inline-flex items-center gap-2" type="button" @click="exportAll">
+            <Icon icon="lucide:download" class="size-4" />
+            Export
+          </button>
+          <label class="metro-btn inline-flex cursor-pointer items-center gap-2 text-slate-700 dark:text-white">
+            <Icon icon="lucide:upload" class="size-4" />
             Import JSON
             <input class="hidden" type="file" accept="application/json" @change="onImport" />
           </label>
@@ -145,9 +158,9 @@ function onImport(event: Event) {
 
       <footer class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
         <button
-          class="w-full rounded-xl bg-rose-600 px-4 py-2 text-sm font-medium text-white"
+          class="w-full rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white"
           type="button"
-          @click="() => { boardStore.resetBoard(); configStore.resetConfig() }"
+          @click="resetAll"
         >
           Reset All
         </button>

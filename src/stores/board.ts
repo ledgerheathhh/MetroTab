@@ -2,7 +2,8 @@ import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
 import type { BoardExportData, TileItem, TileSize, TodoContent } from '@/types/tile'
-import { nextTileSize, resolveSize, resolveSizeFromSpan } from '@/utils/tiles'
+import { normalizeTiles } from '@/utils/normalize'
+import { clampTileX, clampTileY, nextTileSize, resolveSize, resolveSizeFromSpan } from '@/utils/tiles'
 
 const DEFAULT_TILES: TileItem[] = [
   {
@@ -100,11 +101,30 @@ const DEFAULT_TILES: TileItem[] = [
       description: 'Events timeline',
       bgColor: '#0369a1'
     }
+  },
+  {
+    id: 'weather-main',
+    type: 'weather',
+    size: '4x2',
+    x: 4,
+    y: 4,
+    w: 4,
+    h: 2,
+    content: {
+      title: 'Shanghai',
+      temperature: '24 deg',
+      weatherText: 'Partly cloudy',
+      bgColor: '#0f766e'
+    }
   }
 ]
 
 function cloneTiles(tiles: TileItem[]): TileItem[] {
   return JSON.parse(JSON.stringify(tiles)) as TileItem[]
+}
+
+function createTileId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID?.() || Date.now()}`
 }
 
 export const useBoardStore = defineStore('board', () => {
@@ -130,7 +150,7 @@ export const useBoardStore = defineStore('board', () => {
     const maxY = tiles.value.reduce((acc, tile) => Math.max(acc, tile.y + tile.h), 0)
 
     const tile: TileItem = {
-      id: `${Date.now()}`,
+      id: createTileId('shortcut'),
       type: 'shortcut',
       size: '2x2',
       x: 0,
@@ -168,14 +188,16 @@ export const useBoardStore = defineStore('board', () => {
     target.size = constrainedSize
     target.w = constrainedSpan.w
     target.h = constrainedSpan.h
+    target.x = clampTileX(target.x, target.w)
+    target.y = clampTileY(target.y)
   }
 
   function moveTile(id: string, dx: number, dy: number) {
     const target = tiles.value.find((tile) => tile.id === id)
     if (!target) return
 
-    target.x = Math.max(0, Math.min(7, target.x + dx))
-    target.y = Math.max(0, target.y + dy)
+    target.x = clampTileX(target.x + dx, target.w)
+    target.y = clampTileY(target.y + dy)
   }
 
   function cycleTileSize(id: string) {
@@ -188,6 +210,7 @@ export const useBoardStore = defineStore('board', () => {
     target.size = next
     target.w = nextGrid.w
     target.h = nextGrid.h
+    target.x = clampTileX(target.x, target.w)
   }
 
   function toggleTodoDone(id: string, itemId: string) {
@@ -212,9 +235,13 @@ export const useBoardStore = defineStore('board', () => {
     }
   }
 
-  function importBoard(next: TileItem[]) {
+  function importBoard(next: unknown) {
     if (!Array.isArray(next)) return
-    tiles.value = cloneTiles(next)
+
+    const normalized = normalizeTiles(next)
+    if (next.length > 0 && !normalized.length) return
+
+    tiles.value = cloneTiles(normalized)
   }
 
   return {

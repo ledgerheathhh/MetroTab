@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { useDark, useLocalStorage, useToggle } from '@vueuse/core'
 import type { AppConfig, ConfigExportData, SearchEngine, ThemeMode } from '@/types/config'
+import { normalizeConfig } from '@/utils/normalize'
 
 const DEFAULT_CONFIG: AppConfig = {
   theme: 'light',
@@ -68,8 +69,8 @@ export const useConfigStore = defineStore('config', () => {
     }
   }
 
-  function importConfig(next: AppConfig) {
-    config.value = JSON.parse(JSON.stringify(next)) as AppConfig
+  function importConfig(next: unknown) {
+    config.value = normalizeConfig(next, DEFAULT_CONFIG)
     isDark.value = config.value.theme === 'dark'
   }
 

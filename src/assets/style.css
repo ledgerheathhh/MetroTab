@@ -20,23 +20,27 @@
   }
 
   .metro-btn {
-    @apply rounded-xl border border-white/30 bg-white/15 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/25;
+    @apply rounded-lg border border-white/30 bg-white/15 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/25;
   }
 
   .metro-btn-primary {
-    @apply rounded-xl bg-windows px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-600;
+    @apply rounded-lg bg-windows px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-600;
   }
 
   .metro-input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100;
   }
 
   .metro-action {
-    @apply rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-xs text-white transition hover:bg-white/25;
+    @apply inline-flex size-7 items-center justify-center rounded-md border border-white/20 bg-white/10 text-xs text-white transition hover:bg-white/25;
   }
 
   .metro-action.danger {
     @apply bg-rose-600/85 hover:bg-rose-600;
+  }
+
+  .metro-icon-btn {
+    @apply inline-flex size-8 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700;
   }
 
   .tile-body {

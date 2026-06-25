@@ -23,7 +23,7 @@ const backdropStyle = computed(() => {
 
   return {
     background:
-      'radial-gradient(circle at 8% 12%, rgba(56, 189, 248, 0.45), transparent 40%), radial-gradient(circle at 85% 15%, rgba(129, 140, 248, 0.38), transparent 36%), radial-gradient(circle at 45% 88%, rgba(251, 191, 36, 0.26), transparent 44%), linear-gradient(145deg, #0f172a 0%, #111827 38%, #172554 100%)'
+      'linear-gradient(135deg, rgba(2, 132, 199, 0.34), transparent 38%), linear-gradient(225deg, rgba(217, 119, 6, 0.24), transparent 42%), linear-gradient(145deg, #0f172a 0%, #111827 44%, #083344 100%)'
   }
 })
 </script>

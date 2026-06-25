@@ -4,6 +4,7 @@ import { GridStack, type GridItemHTMLElement, type GridStackNode } from 'gridsta
 import ShortcutTile from '@/components/tiles/ShortcutTile.vue'
 import ClockTile from '@/components/tiles/ClockTile.vue'
 import TodoTile from '@/components/tiles/TodoTile.vue'
+import WeatherTile from '@/components/tiles/WeatherTile.vue'
 import type { TileItem } from '@/types/tile'
 import { getSizeConstraint } from '@/utils/tiles'
 
@@ -33,7 +34,8 @@ const emit = defineEmits<{
 const componentMap = {
   shortcut: ShortcutTile,
   clock: ClockTile,
-  todo: TodoTile
+  todo: TodoTile,
+  weather: WeatherTile
 } as const
 
 const gridRef = ref<HTMLElement | null>(null)
