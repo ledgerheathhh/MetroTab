@@ -3,6 +3,8 @@ import { useLocalStorage } from '@vueuse/core'
 import type { PomodoroWidgetData, PomodoroPhase } from '@/types/pomodoro'
 import { POMODORO_CONSTANTS } from '@/types/pomodoro'
 
+let audioCtx: AudioContext | null = null
+
 function createDefaultTimer(): PomodoroWidgetData {
   return {
     phase: 'idle',
@@ -87,6 +89,7 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
       t.phase = 'focus'
       t.secondsLeft = POMODORO_CONSTANTS.FOCUS
     }
+    t.lastTickAt = Date.now()
     t.paused = false
 
     notifyComplete(wasFocus)
@@ -103,13 +106,15 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
 
   function playSound() {
     try {
-      const ctx = new AudioContext()
-      const osc = ctx.createOscillator()
+      if (!audioCtx) {
+        audioCtx = new AudioContext()
+      }
+      const osc = audioCtx.createOscillator()
       osc.type = 'sine'
       osc.frequency.value = 880
-      osc.connect(ctx.destination)
+      osc.connect(audioCtx.destination)
       osc.start()
-      osc.stop(ctx.currentTime + 0.3)
+      osc.stop(audioCtx.currentTime + 0.3)
     } catch {
       // Audio not available — silently skip
     }
