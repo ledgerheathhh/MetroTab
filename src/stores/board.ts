@@ -1,226 +1,227 @@
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
-import type { BoardExportData, TileItem, TileSize, TodoContent } from '@/types/tile'
-import { normalizeTiles } from '@/utils/normalize'
-import { clampTileX, clampTileY, nextTileSize, resolveSize, resolveSizeFromSpan } from '@/utils/tiles'
+import type { BoardExportData, MetroTile, TileSize } from '@/types/tile'
+import { usePomodoroStore } from '@/stores/pomodoro'
 
-const DEFAULT_TILES: TileItem[] = [
+const DEFAULT_TILES: MetroTile[] = [
   {
-    id: 'shortcut-github',
-    type: 'shortcut',
-    size: '2x2',
-    x: 0,
-    y: 0,
-    w: 2,
-    h: 2,
-    content: {
-      title: 'GitHub',
-      url: 'https://github.com',
-      icon: 'GH',
-      description: 'Repo & issue tracking',
-      bgColor: '#111827'
-    }
+    id: 'search-web',
+    kind: 'search',
+    title: 'web search',
+    subtitle: 'Type and go',
+    icon: 'lucide:search',
+    color: '#0078d7',
+    size: 'wide',
+    order: 10
   },
   {
-    id: 'clock-main',
-    type: 'clock',
-    size: '4x2',
-    x: 2,
-    y: 0,
-    w: 4,
-    h: 2,
-    content: {
-      title: 'Local Time',
-      timezone: 'Asia/Shanghai',
-      bgColor: '#0f766e'
-    }
+    id: 'clock-local',
+    kind: 'clock',
+    title: 'now',
+    subtitle: 'Local time',
+    icon: 'lucide:clock-3',
+    color: '#107c10',
+    size: 'medium',
+    order: 20
   },
   {
-    id: 'shortcut-youtube',
-    type: 'shortcut',
-    size: '2x2',
-    x: 6,
-    y: 0,
-    w: 2,
-    h: 2,
-    content: {
-      title: 'YouTube',
-      url: 'https://www.youtube.com',
-      icon: 'YT',
-      description: 'Watch later',
-      bgColor: '#b91c1c'
-    }
+    id: 'github',
+    kind: 'shortcut',
+    title: 'GitHub',
+    subtitle: 'Repos',
+    icon: 'lucide:github',
+    color: '#24292f',
+    size: 'medium',
+    order: 30,
+    url: 'https://github.com'
   },
   {
-    id: 'todo-focus',
-    type: 'todo',
-    size: '4x4',
-    x: 0,
-    y: 2,
-    w: 4,
-    h: 4,
-    content: {
-      title: 'Today Focus',
-      bgColor: '#1d4ed8',
-      items: [
-        { id: 'todo-1', text: 'Review pull requests', done: false },
-        { id: 'todo-2', text: 'Write daily summary', done: true },
-        { id: 'todo-3', text: 'Plan tomorrow work', done: false }
-      ]
-    }
+    id: 'youtube',
+    kind: 'shortcut',
+    title: 'YouTube',
+    subtitle: 'Watch',
+    icon: 'lucide:play',
+    color: '#c1121f',
+    size: 'small',
+    order: 40,
+    url: 'https://youtube.com'
   },
   {
-    id: 'shortcut-figma',
-    type: 'shortcut',
-    size: '2x2',
-    x: 4,
-    y: 2,
-    w: 2,
-    h: 2,
-    content: {
-      title: 'Figma',
-      url: 'https://www.figma.com',
-      icon: 'FG',
-      description: 'Design workspace',
-      bgColor: '#7c3aed'
-    }
+    id: 'calendar',
+    kind: 'shortcut',
+    title: 'Calendar',
+    subtitle: 'Agenda',
+    icon: 'lucide:calendar-days',
+    color: '#5c2d91',
+    size: 'small',
+    order: 50,
+    url: 'https://calendar.google.com'
   },
   {
-    id: 'shortcut-calendar',
-    type: 'shortcut',
-    size: '2x2',
-    x: 6,
-    y: 2,
-    w: 2,
-    h: 2,
-    content: {
-      title: 'Calendar',
-      url: 'https://calendar.google.com',
-      icon: 'CA',
-      description: 'Events timeline',
-      bgColor: '#0369a1'
-    }
+    id: 'note-focus',
+    kind: 'note',
+    title: 'focus',
+    subtitle: 'Today',
+    icon: 'lucide:list-checks',
+    color: '#ff8c00',
+    size: 'wide',
+    order: 60,
+    note: 'Review work, open tabs, and tomorrow plan.'
   },
   {
-    id: 'weather-main',
-    type: 'weather',
-    size: '4x2',
-    x: 4,
-    y: 4,
-    w: 4,
-    h: 2,
-    content: {
-      title: 'Shanghai',
-      temperature: '24 deg',
-      weatherText: 'Partly cloudy',
-      bgColor: '#0f766e'
-    }
+    id: 'weather-local',
+    kind: 'weather',
+    title: 'Shanghai',
+    subtitle: 'Weather',
+    icon: 'lucide:cloud-sun',
+    color: '#008272',
+    size: 'medium',
+    order: 70,
+    temperature: '24 deg',
+    weatherText: 'partly cloudy'
   }
 ]
 
-function cloneTiles(tiles: TileItem[]): TileItem[] {
-  return JSON.parse(JSON.stringify(tiles)) as TileItem[]
+const SIZE_SEQUENCE: TileSize[] = ['small', 'medium', 'wide', 'large']
+
+function cloneTiles(tiles: MetroTile[]): MetroTile[] {
+  return JSON.parse(JSON.stringify(tiles)) as MetroTile[]
 }
 
 function createTileId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID?.() || Date.now()}`
+  return `${prefix}-${globalThis.crypto?.randomUUID?.() || Date.now()}`
+}
+
+function normalizeTile(value: unknown, index: number): MetroTile | null {
+  if (!value || typeof value !== 'object') return null
+
+  const source = value as Partial<MetroTile>
+  const kind = source.kind || 'shortcut'
+  if (!['shortcut', 'search', 'clock', 'note', 'weather'].includes(kind)) return null
+
+  const size = source.size && SIZE_SEQUENCE.includes(source.size) ? source.size : 'medium'
+
+  return {
+    id: source.id || createTileId(kind),
+    kind,
+    title: source.title || 'Untitled',
+    subtitle: source.subtitle,
+    icon: source.icon || 'lucide:square',
+    color: /^#[0-9a-f]{6}$/i.test(source.color || '') ? (source.color as string) : '#0078d7',
+    size,
+    order: Number.isFinite(source.order) ? Number(source.order) : index * 10,
+    url: source.url,
+    note: source.note,
+    temperature: source.temperature,
+    weatherText: source.weatherText
+  }
+}
+
+function normalizeTiles(value: unknown): MetroTile[] {
+  if (!Array.isArray(value)) return []
+
+  return value
+    .map((tile, index) => normalizeTile(tile, index))
+    .filter((tile): tile is MetroTile => Boolean(tile))
 }
 
 export const useBoardStore = defineStore('board', () => {
-  const tiles = useLocalStorage<TileItem[]>('metrotab.tiles', cloneTiles(DEFAULT_TILES), {
+  const tiles = useLocalStorage<MetroTile[]>('metrotab.metro.tiles.v2', cloneTiles(DEFAULT_TILES), {
     mergeDefaults: true
   })
+  const editing = ref(false)
 
   const sortedTiles = computed(() =>
     [...tiles.value].sort((a, b) => {
-      if (a.y !== b.y) return a.y - b.y
-      if (a.x !== b.x) return a.x - b.x
-      return a.id.localeCompare(b.id)
+      if (a.order !== b.order) return a.order - b.order
+      return a.title.localeCompare(b.title)
     })
   )
 
-  function addShortcutTile(payload: {
+  function addShortcut(payload: {
     title: string
     url: string
     icon?: string
     description?: string
-    bgColor?: string
+    color?: string
+    size?: TileSize
   }) {
-    const maxY = tiles.value.reduce((acc, tile) => Math.max(acc, tile.y + tile.h), 0)
+    const maxOrder = tiles.value.reduce((acc, tile) => Math.max(acc, tile.order), 0)
 
-    const tile: TileItem = {
+    const tile: MetroTile = {
       id: createTileId('shortcut'),
-      type: 'shortcut',
-      size: '2x2',
-      x: 0,
-      y: maxY,
-      w: 2,
-      h: 2,
-      content: {
-        title: payload.title,
-        url: payload.url,
-        icon: payload.icon || payload.title.slice(0, 2).toUpperCase(),
-        description: payload.description,
-        bgColor: payload.bgColor || '#334155'
-      }
+      kind: 'shortcut',
+      title: payload.title,
+      subtitle: payload.description,
+      icon: payload.icon || 'lucide:external-link',
+      color: payload.color || '#0078d7',
+      size: payload.size || 'medium',
+      order: maxOrder + 10,
+      url: payload.url
     }
 
     tiles.value.push(tile)
   }
 
-  function removeTile(id: string) {
-    tiles.value = tiles.value.filter((tile) => tile.id !== id)
-  }
-
-  function updateTileLayout(
-    id: string,
-    patch: Partial<Pick<TileItem, 'x' | 'y' | 'w' | 'h' | 'size'>>
-  ) {
+  function updateTile(id: string, patch: Partial<MetroTile>) {
     const target = tiles.value.find((tile) => tile.id === id)
     if (!target) return
 
     Object.assign(target, patch)
-
-    const constrainedSize = resolveSizeFromSpan(target.type, target.w, target.h, target.size)
-    const constrainedSpan = resolveSize(constrainedSize)
-
-    target.size = constrainedSize
-    target.w = constrainedSpan.w
-    target.h = constrainedSpan.h
-    target.x = clampTileX(target.x, target.w)
-    target.y = clampTileY(target.y)
   }
 
-  function moveTile(id: string, dx: number, dy: number) {
-    const target = tiles.value.find((tile) => tile.id === id)
-    if (!target) return
-
-    target.x = clampTileX(target.x + dx, target.w)
-    target.y = clampTileY(target.y + dy)
+  function removeTile(id: string) {
+    tiles.value = tiles.value.filter((tile) => tile.id !== id)
+    const pomodoroStore = usePomodoroStore()
+    pomodoroStore.removeTimer(id)
   }
 
   function cycleTileSize(id: string) {
     const target = tiles.value.find((tile) => tile.id === id)
     if (!target) return
 
-    const next: TileSize = nextTileSize(target.type, target.size)
-    const nextGrid = resolveSize(next)
-
-    target.size = next
-    target.w = nextGrid.w
-    target.h = nextGrid.h
-    target.x = clampTileX(target.x, target.w)
+    const currentIndex = SIZE_SEQUENCE.indexOf(target.size)
+    target.size = SIZE_SEQUENCE[(currentIndex + 1) % SIZE_SEQUENCE.length]
   }
 
-  function toggleTodoDone(id: string, itemId: string) {
-    const target = tiles.value.find((tile) => tile.id === id)
-    if (!target || target.type !== 'todo') return
+  function moveTile(id: string, direction: -1 | 1) {
+    const ordered = sortedTiles.value
+    const index = ordered.findIndex((tile) => tile.id === id)
+    const swapWith = ordered[index + direction]
+    const target = ordered[index]
+    if (!target || !swapWith) return
 
-    const content = target.content as TodoContent
-    content.items = content.items.map((item) =>
-      item.id === itemId ? { ...item, done: !item.done } : item
-    )
+    const nextOrder = target.order
+    target.order = swapWith.order
+    swapWith.order = nextOrder
+  }
+
+  function reorderTile(draggedId: string, targetId: string) {
+    if (draggedId === targetId) return
+
+    const ordered = sortedTiles.value
+    const draggedIndex = ordered.findIndex((tile) => tile.id === draggedId)
+    if (draggedIndex < 0) return
+
+    const [dragged] = ordered.splice(draggedIndex, 1)
+    const targetIndex = ordered.findIndex((tile) => tile.id === targetId)
+
+    if (targetIndex < 0) {
+      ordered.push(dragged)
+    } else {
+      ordered.splice(targetIndex, 0, dragged)
+    }
+
+    ordered.forEach((tile, index) => {
+      tile.order = (index + 1) * 10
+    })
+  }
+
+  function openTile(id: string): string | null {
+    const target = tiles.value.find((tile) => tile.id === id)
+    if (!target) return null
+    return target.url || null
   }
 
   function resetBoard() {
@@ -236,23 +237,23 @@ export const useBoardStore = defineStore('board', () => {
   }
 
   function importBoard(next: unknown) {
-    if (!Array.isArray(next)) return
-
     const normalized = normalizeTiles(next)
-    if (next.length > 0 && !normalized.length) return
+    if (!normalized.length) return
 
     tiles.value = cloneTiles(normalized)
   }
 
   return {
     tiles,
+    editing,
     sortedTiles,
-    addShortcutTile,
+    addShortcut,
+    updateTile,
     removeTile,
-    updateTileLayout,
     moveTile,
+    reorderTile,
     cycleTileSize,
-    toggleTodoDone,
+    openTile,
     resetBoard,
     exportBoard,
     importBoard
