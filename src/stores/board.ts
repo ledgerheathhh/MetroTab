@@ -98,7 +98,7 @@ function normalizeTile(value: unknown, index: number): MetroTile | null {
 
   const source = value as Partial<MetroTile>
   const kind = source.kind || 'shortcut'
-  if (!['shortcut', 'search', 'clock', 'note', 'weather'].includes(kind)) return null
+  if (!['shortcut', 'search', 'clock', 'note', 'weather', 'pomodoro'].includes(kind)) return null
 
   const size = source.size && SIZE_SEQUENCE.includes(source.size) ? source.size : 'medium'
 

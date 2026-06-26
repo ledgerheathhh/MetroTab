@@ -78,7 +78,11 @@ function drop(event: DragEvent) {
     @drop="drop"
     @dragend="emit('dragEnd')"
   >
-    <button class="tile-hit-area" type="button" @click="open">
+    <template v-if="tile.kind === 'pomodoro'">
+      <PomodoroTile :tile="tile" :editing="editing" />
+    </template>
+
+    <button v-else class="tile-hit-area" type="button" @click="open">
       <span class="tile-glint"></span>
 
       <template v-if="tile.kind === 'clock'">
@@ -103,10 +107,6 @@ function drop(event: DragEvent) {
           <h3 class="tile-title">{{ tile.title }}</h3>
           <p class="mt-1 line-clamp-3 text-xs leading-5 text-white/85">{{ tile.note }}</p>
         </div>
-      </template>
-
-      <template v-else-if="tile.kind === 'pomodoro'">
-        <PomodoroTile :tile="tile" :editing="editing" />
       </template>
 
       <template v-else>
