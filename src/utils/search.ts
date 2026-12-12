@@ -1,5 +1,13 @@
 import type { SearchEngine } from '@/types/config'
 
+export const SEARCH_ENGINES: Array<{ id: SearchEngine; label: string }> = [
+  { id: 'bing', label: 'Bing' },
+  { id: 'google', label: 'Google' },
+  { id: 'baidu', label: 'Baidu' },
+  { id: 'duckduckgo', label: 'DuckDuckGo' },
+  { id: 'github', label: 'GitHub' }
+]
+
 const SEARCH_MAP: Record<SearchEngine, string> = {
   bing: 'https://www.bing.com/search?q=',
   google: 'https://www.google.com/search?q=',
@@ -13,11 +21,13 @@ export function buildSearchUrl(engine: SearchEngine, query: string): string {
 }
 
 export function normalizeUrl(raw: string): string {
+  const input = raw.trim()
+
   if (/^https?:\/\//i.test(raw)) {
-    return raw
+    return input
   }
 
-  return `https://${raw}`
+  return `https://${input}`
 }
 
 export function isLikelyUrl(input: string): boolean {

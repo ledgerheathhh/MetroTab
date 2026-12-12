@@ -2,9 +2,10 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
 import type { BoardExportData, MetroTile, TileSize } from '@/types/tile'
+import { englishTitles, useI18n, zh } from '@/i18n'
 import { usePomodoroStore } from '@/stores/pomodoro'
 
-const DEFAULT_TILES: MetroTile[] = [
+const PREVIOUS_DEFAULTS: MetroTile[] = [
   {
     id: 'search-web',
     kind: 'search',
@@ -83,179 +84,150 @@ const DEFAULT_TILES: MetroTile[] = [
   }
 ]
 
-const SIZE_SEQUENCE: TileSize[] = ['small', 'medium', 'wide', 'large']
+const defaultGroups: Record<string, Omit<MetroTile, 'order' | 'group'>[]> = {
+  常用应用: [
+    { id: 'mail', kind: 'shortcut', title: '邮件', icon: 'mail', color: '#0078ce', size: 'wide', url: 'https://outlook.live.com/' },
+    { id: 'search-web', kind: 'search', title: '网页搜索', icon: 'browser', color: '#009cce', size: 'medium' },
+    { id: 'photos', kind: 'shortcut', title: '照片', icon: 'photos', color: '#137990', size: 'wide', image: 'lake', url: 'https://photos.google.com' },
+    { id: 'cloud', kind: 'shortcut', title: 'OneDrive', icon: 'cloud', color: '#1054bb', size: 'medium', url: 'https://onedrive.live.com' },
+    { id: 'calendar', kind: 'calendar', title: '日历', icon: 'calendar', color: '#7b25b8', size: 'medium', url: 'https://calendar.google.com' },
+    { id: 'maps', kind: 'shortcut', title: '地图', icon: 'map', color: '#ac1859', size: 'small', url: 'https://www.bing.com/maps' },
+    { id: 'wiki', kind: 'shortcut', title: '维基百科', icon: 'wiki', color: '#6235a7', size: 'small', url: 'https://zh.wikipedia.org' },
+    { id: 'store', kind: 'shortcut', title: '应用商店', icon: 'store', color: '#148500', size: 'medium', url: 'https://apps.microsoft.com' },
+    { id: 'translate', kind: 'shortcut', title: '翻译', icon: 'translate', color: '#008b86', size: 'small', url: 'https://translate.google.com' },
+    { id: 'drive', kind: 'shortcut', title: 'Google 云端硬盘', icon: 'folder', color: '#e69a00', size: 'small', url: 'https://drive.google.com' },
+  ],
+  工作效率: [
+    { id: 'clock-local', kind: 'clock', title: '时钟', icon: 'clock', color: '#00857f', size: 'wide' },
+    { id: 'github', kind: 'shortcut', title: 'GitHub', icon: 'github', color: '#293248', size: 'medium', url: 'https://github.com' },
+    { id: 'focus', kind: 'pomodoro', title: '番茄钟', icon: 'timer', color: '#bd1949', size: 'wide' },
+    { id: 'note-focus', kind: 'note', title: '便笺', icon: 'note', color: '#de6500', size: 'medium' }
+  ],
+  生活娱乐: [
+    { id: 'weather-local', kind: 'weather', title: '天气', city: '上海', icon: 'weather', color: '#1775b6', size: 'wide' },
+    { id: 'music', kind: 'shortcut', title: '音乐', icon: 'music', color: '#d64018', size: 'medium', url: 'https://music.163.com' },
+    { id: 'travel', kind: 'shortcut', title: '旅行', icon: 'travel', color: '#00969f', size: 'wide', image: 'balloons', url: 'https://www.trip.com' },
+    { id: 'youtube', kind: 'shortcut', title: '视频', icon: 'video', color: '#92239f', size: 'medium', url: 'https://youtube.com' }
+  ],
+}
+const DEFAULT_TILES = Object.entries(defaultGroups)
+  .flatMap(([group, items]) => items.map(item => ({ ...item, group })))
+  .map((item, index) => ({ ...item, order: (index + 1) * 10 }))
 
 function cloneTiles(tiles: MetroTile[]): MetroTile[] {
-  return JSON.parse(JSON.stringify(tiles)) as MetroTile[]
+  return JSON.parse(JSON.stringify(tiles))
 }
 
-function createTileId(prefix: string): string {
-  return `${prefix}-${globalThis.crypto?.randomUUID?.() || Date.now()}`
+function createId() {
+  return globalThis.crypto?.randomUUID?.() || String(Date.now())
 }
 
-function normalizeTile(value: unknown, index: number): MetroTile | null {
-  if (!value || typeof value !== 'object') return null
-
-  const source = value as Partial<MetroTile>
-  const kind = source.kind || 'shortcut'
-  if (!['shortcut', 'search', 'clock', 'note', 'weather', 'pomodoro'].includes(kind)) return null
-
-  const size = source.size && SIZE_SEQUENCE.includes(source.size) ? source.size : 'medium'
-
-  return {
-    id: source.id || createTileId(kind),
-    kind,
-    title: source.title || 'Untitled',
-    subtitle: source.subtitle,
-    icon: source.icon || 'lucide:square',
-    color: /^#[0-9a-f]{6}$/i.test(source.color || '') ? (source.color as string) : '#0078d7',
-    size,
-    order: Number.isFinite(source.order) ? Number(source.order) : index * 10,
-    url: source.url,
-    note: source.note,
-    temperature: source.temperature,
-    weatherText: source.weatherText
+function normalizeTile(value: unknown, index: number, t: typeof zh): MetroTile {
+  if (!value || typeof value !== 'object') throw new Error(t.invalidTile)
+  const item = value as Partial<MetroTile>
+  if (!item.kind || !Object.hasOwn(zh.kinds, item.kind) || typeof item.title !== 'string'
+    || !item.title.trim() || (item.kind === 'shortcut' && !item.url)) {
+    throw new Error(t.unsupported)
   }
-}
-
-function normalizeTiles(value: unknown): MetroTile[] {
-  if (!Array.isArray(value)) return []
-
-  return value
-    .map((tile, index) => normalizeTile(tile, index))
-    .filter((tile): tile is MetroTile => Boolean(tile))
+  for (const key of ['id', 'url', 'icon', 'group', 'city', 'note', 'subtitle'] as const) {
+    if (item[key] != null && typeof item[key] !== 'string') throw new Error(t.invalidField)
+  }
+  return {
+    id: item.id || createId(), kind: item.kind, title: item.title,
+    group: item.group?.trim() || '常用应用', icon: item.icon || 'web',
+    size: item.size && Object.hasOwn(zh.sizes, item.size) ? item.size : 'medium',
+    order: Number.isFinite(item.order) ? Number(item.order) : index * 10,
+    color: /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color! : '#0078ce',
+    subtitle: item.subtitle, url: item.url, note: item.note, city: item.city,
+    image: item.image === 'lake' || item.image === 'balloons' ? item.image : undefined
+  }
 }
 
 export const useBoardStore = defineStore('board', () => {
-  const tiles = useLocalStorage<MetroTile[]>('metrotab.metro.tiles.v2', cloneTiles(DEFAULT_TILES), {
-    mergeDefaults: true
-  })
+  const { locale, t } = useI18n()
+  const tiles = useLocalStorage<MetroTile[]>('metrotab.metro.tiles.v2', cloneTiles(DEFAULT_TILES))
+  if (JSON.stringify(tiles.value) === JSON.stringify(PREVIOUS_DEFAULTS)) tiles.value = cloneTiles(DEFAULT_TILES)
   const editing = ref(false)
-
-  const sortedTiles = computed(() =>
-    [...tiles.value].sort((a, b) => {
-      if (a.order !== b.order) return a.order - b.order
-      return a.title.localeCompare(b.title)
-    })
-  )
-
-  function addShortcut(payload: {
-    title: string
-    url: string
-    icon?: string
-    description?: string
-    color?: string
-    size?: TileSize
-  }) {
-    const maxOrder = tiles.value.reduce((acc, tile) => Math.max(acc, tile.order), 0)
-
-    const tile: MetroTile = {
-      id: createTileId('shortcut'),
-      kind: 'shortcut',
-      title: payload.title,
-      subtitle: payload.description,
-      icon: payload.icon || 'lucide:external-link',
-      color: payload.color || '#0078d7',
-      size: payload.size || 'medium',
-      order: maxOrder + 10,
-      url: payload.url
+  const pomodoro = usePomodoroStore()
+  const sortedTiles = computed(() => [...tiles.value].sort((a, b) => a.order - b.order))
+  const groups = computed(() => {
+    const grouped = new Map<string, MetroTile[]>()
+    for (const tile of sortedTiles.value) {
+      const name = tile.group || '常用应用'
+      if (!grouped.has(name)) grouped.set(name, [])
+      grouped.get(name)!.push(tile)
     }
+    return grouped
+  })
 
-    tiles.value.push(tile)
+  function tileTitle(tile: MetroTile) {
+    if (locale.value === 'en' && DEFAULT_TILES.some(item => item.id === tile.id && item.title === tile.title)) {
+      return englishTitles.get(tile.id) ?? tile.title
+    }
+    return tile.title
   }
 
-  function updateTile(id: string, patch: Partial<MetroTile>) {
-    const target = tiles.value.find((tile) => tile.id === id)
-    if (!target) return
-
-    Object.assign(target, patch)
+  function saveTile(tile: MetroTile) {
+    if (tile.id) {
+      const target = tiles.value.find(item => item.id === tile.id)
+      if (target) Object.assign(target, tile)
+      return tile.id
+    }
+    const id = createId()
+    tiles.value.push({ ...tile, id, order: (sortedTiles.value.at(-1)?.order || 0) + 10 })
+    return id
   }
 
   function removeTile(id: string) {
-    tiles.value = tiles.value.filter((tile) => tile.id !== id)
-    const pomodoroStore = usePomodoroStore()
-    pomodoroStore.removeTimer(id)
+    tiles.value = tiles.value.filter(tile => tile.id !== id)
+    pomodoro.removeTimer(id)
   }
 
   function cycleTileSize(id: string) {
-    const target = tiles.value.find((tile) => tile.id === id)
-    if (!target) return
-
-    const currentIndex = SIZE_SEQUENCE.indexOf(target.size)
-    target.size = SIZE_SEQUENCE[(currentIndex + 1) % SIZE_SEQUENCE.length]
+    const tile = tiles.value.find(item => item.id === id)
+    const sequence = Object.keys(zh.sizes) as TileSize[]
+    if (tile) tile.size = sequence[(sequence.indexOf(tile.size) + 1) % sequence.length]
   }
 
   function moveTile(id: string, direction: -1 | 1) {
-    const ordered = sortedTiles.value
-    const index = ordered.findIndex((tile) => tile.id === id)
-    const swapWith = ordered[index + direction]
-    const target = ordered[index]
-    if (!target || !swapWith) return
-
-    const nextOrder = target.order
-    target.order = swapWith.order
-    swapWith.order = nextOrder
+    const tile = tiles.value.find(item => item.id === id)
+    if (!tile) return
+    const group = groups.value.get(tile.group || '常用应用')!
+    const target = group[group.indexOf(tile) + direction]
+    if (target) reorderTile(id, target.id)
   }
 
-  function reorderTile(draggedId: string, targetId: string) {
-    if (draggedId === targetId) return
+  function reorderTile(id: string, targetId: string) {
+    const ordered = [...sortedTiles.value]
+    const from = ordered.findIndex(tile => tile.id === id)
+    const to = ordered.findIndex(tile => tile.id === targetId)
+    if (from < 0 || to < 0 || from === to) return
+    ordered[from].group = ordered[to].group
+    const [tile] = ordered.splice(from, 1)
+    ordered.splice(to, 0, tile)
+    ordered.forEach((item, index) => { item.order = (index + 1) * 10 })
+  }
 
-    const ordered = sortedTiles.value
-    const draggedIndex = ordered.findIndex((tile) => tile.id === draggedId)
-    if (draggedIndex < 0) return
-
-    const [dragged] = ordered.splice(draggedIndex, 1)
-    const targetIndex = ordered.findIndex((tile) => tile.id === targetId)
-
-    if (targetIndex < 0) {
-      ordered.push(dragged)
-    } else {
-      ordered.splice(targetIndex, 0, dragged)
+  function replaceBoard(next: MetroTile[]) {
+    for (const id of Object.keys(pomodoro.timers)) {
+      if (!next.some(tile => tile.id === id && tile.kind === 'pomodoro')) pomodoro.removeTimer(id)
     }
-
-    ordered.forEach((tile, index) => {
-      tile.order = (index + 1) * 10
-    })
-  }
-
-  function openTile(id: string): string | null {
-    const target = tiles.value.find((tile) => tile.id === id)
-    if (!target) return null
-    return target.url || null
-  }
-
-  function resetBoard() {
-    tiles.value = cloneTiles(DEFAULT_TILES)
+    tiles.value = next
   }
 
   function exportBoard(): BoardExportData {
-    return {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      tiles: cloneTiles(tiles.value)
-    }
+    return { version: 2, exportedAt: new Date().toISOString(), tiles: cloneTiles(tiles.value) }
   }
 
   function importBoard(next: unknown) {
-    const normalized = normalizeTiles(next)
-    if (!normalized.length) return
-
-    tiles.value = cloneTiles(normalized)
+    if (!Array.isArray(next)) throw new Error(t.value.invalidList)
+    const normalized = next.map((item, index) => normalizeTile(item, index, t.value))
+    if (new Set(normalized.map(tile => tile.id)).size !== normalized.length) throw new Error(t.value.duplicate)
+    replaceBoard(normalized)
   }
 
   return {
-    tiles,
-    editing,
-    sortedTiles,
-    addShortcut,
-    updateTile,
-    removeTile,
-    moveTile,
-    reorderTile,
-    cycleTileSize,
-    openTile,
-    resetBoard,
-    exportBoard,
-    importBoard
+    tiles, editing, sortedTiles, groups, tileTitle, saveTile, removeTile, moveTile, reorderTile, cycleTileSize,
+    resetBoard: () => replaceBoard(cloneTiles(DEFAULT_TILES)), exportBoard, importBoard
   }
 })

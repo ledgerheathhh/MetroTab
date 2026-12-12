@@ -1,21 +1,41 @@
 import { defineStore } from 'pinia'
 import { useDark, useLocalStorage, useToggle } from '@vueuse/core'
-import type { AppConfig, ConfigExportData, SearchEngine, ThemeMode } from '@/types/config'
-import { normalizeConfig } from '@/utils/normalize'
+import type { AppConfig, ConfigExportData, Locale, SearchEngine, ThemeMode } from '@/types/config'
 
 const DEFAULT_CONFIG: AppConfig = {
-  theme: 'light',
+  locale: navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en',
+  theme: 'dark',
   searchEngine: 'bing',
-  showSeconds: false,
-  wallpaper: {
-    mode: 'gradient',
-    imageUrl: '',
-    solidColor: '#0b1220'
+  showClockSeconds: false,
+  accentColor: '#0078d7',
+  wallpaperUrl: ''
+}
+
+function cloneConfig(config: AppConfig): AppConfig {
+  return JSON.parse(JSON.stringify(config)) as AppConfig
+}
+
+function normalizeConfig(value: unknown, locale: Locale): AppConfig {
+  if (!value || typeof value !== 'object') return cloneConfig(DEFAULT_CONFIG)
+
+  const source = value as Partial<AppConfig>
+  const theme = source.theme === 'light' ? 'light' : 'dark'
+  const engines: SearchEngine[] = ['bing', 'google', 'baidu', 'duckduckgo', 'github']
+
+  return {
+    locale: source.locale === 'en' || source.locale === 'zh-CN' ? source.locale : locale,
+    theme,
+    searchEngine: source.searchEngine && engines.includes(source.searchEngine) ? source.searchEngine : 'bing',
+    showClockSeconds: Boolean(source.showClockSeconds),
+    accentColor: /^#[0-9a-f]{6}$/i.test(source.accentColor || '') ? (source.accentColor as string) : '#0078d7',
+    wallpaperUrl: typeof source.wallpaperUrl === 'string' ? source.wallpaperUrl : ''
   }
 }
 
 export const useConfigStore = defineStore('config', () => {
-  const config = useLocalStorage<AppConfig>('metrotab.config', { ...DEFAULT_CONFIG }, { mergeDefaults: true })
+  const config = useLocalStorage<AppConfig>('metrotab.metro.config.v3', cloneConfig(DEFAULT_CONFIG), {
+    mergeDefaults: true
+  })
 
   const isDark = useDark({
     storageKey: 'metrotab.dark',
@@ -40,25 +60,21 @@ export const useConfigStore = defineStore('config', () => {
     config.value.searchEngine = engine
   }
 
-  function setShowSeconds(value: boolean) {
-    config.value.showSeconds = value
+  function setShowClockSeconds(value: boolean) {
+    config.value.showClockSeconds = value
   }
 
-  function setWallpaperMode(mode: AppConfig['wallpaper']['mode']) {
-    config.value.wallpaper.mode = mode
+  function setAccentColor(color: string) {
+    config.value.accentColor = color
   }
 
-  function setWallpaperImage(url: string) {
-    config.value.wallpaper.imageUrl = url
-  }
-
-  function setSolidColor(color: string) {
-    config.value.wallpaper.solidColor = color
+  function setWallpaperUrl(url: string) {
+    config.value.wallpaperUrl = url.trim()
   }
 
   function resetConfig() {
-    config.value = JSON.parse(JSON.stringify(DEFAULT_CONFIG)) as AppConfig
-    isDark.value = false
+    config.value = cloneConfig(DEFAULT_CONFIG)
+    isDark.value = true
   }
 
   function exportConfig(): ConfigExportData {
@@ -70,7 +86,7 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   function importConfig(next: unknown) {
-    config.value = normalizeConfig(next, DEFAULT_CONFIG)
+    config.value = normalizeConfig(next, config.value.locale)
     isDark.value = config.value.theme === 'dark'
   }
 
@@ -80,10 +96,9 @@ export const useConfigStore = defineStore('config', () => {
     setTheme,
     toggleTheme,
     setSearchEngine,
-    setShowSeconds,
-    setWallpaperMode,
-    setWallpaperImage,
-    setSolidColor,
+    setShowClockSeconds,
+    setAccentColor,
+    setWallpaperUrl,
     resetConfig,
     exportConfig,
     importConfig

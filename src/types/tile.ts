@@ -1,6 +1,6 @@
 export type TileSize = 'small' | 'medium' | 'wide' | 'large'
 
-export type TileKind = 'shortcut' | 'search' | 'clock' | 'note' | 'weather' | 'pomodoro'
+export type TileKind = 'shortcut' | 'search' | 'clock' | 'note' | 'weather' | 'pomodoro' | 'calendar'
 
 export interface MetroTile {
   id: string
@@ -11,6 +11,9 @@ export interface MetroTile {
   color: string
   size: TileSize
   order: number
+  group?: string
+  image?: 'lake' | 'balloons'
+  city?: string
   url?: string
   note?: string
   temperature?: string
@@ -18,7 +21,7 @@ export interface MetroTile {
 }
 
 export interface BoardExportData {
-  version: 1
+  version: 2
   exportedAt: string
   tiles: MetroTile[]
 }

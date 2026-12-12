@@ -1,6 +1,7 @@
+import { useI18n } from '@/i18n'
 import { defineStore } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
-import type { PomodoroWidgetData, PomodoroPhase } from '@/types/pomodoro'
+import type { PomodoroWidgetData } from '@/types/pomodoro'
 import { POMODORO_CONSTANTS } from '@/types/pomodoro'
 
 let audioCtx: AudioContext | null = null
@@ -17,6 +18,7 @@ function createDefaultTimer(): PomodoroWidgetData {
 }
 
 export const usePomodoroStore = defineStore('pomodoro', () => {
+  const { t } = useI18n()
   const timers = useLocalStorage<Record<string, PomodoroWidgetData>>(
     'metrotab.pomodoro.v1',
     {} as Record<string, PomodoroWidgetData>
@@ -54,21 +56,6 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
     timers.value[tileId] = createDefaultTimer()
   }
 
-  function tickAll() {
-    const now = Date.now()
-    for (const id of Object.keys(timers.value)) {
-      const t = timers.value[id]
-      if (t.phase === 'idle' || t.paused) continue
-      const elapsed = Math.floor((now - t.lastTickAt) / 1000)
-      if (elapsed < 1) continue
-      t.secondsLeft = Math.max(0, t.secondsLeft - elapsed)
-      t.lastTickAt = now
-      if (t.secondsLeft <= 0) {
-        completePhase(id)
-      }
-    }
-  }
-
   function completePhase(tileId: string) {
     const t = timers.value[tileId]
     if (!t) return
@@ -89,16 +76,13 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
       t.phase = 'focus'
       t.secondsLeft = POMODORO_CONSTANTS.FOCUS
     }
-    t.lastTickAt = Date.now()
     t.paused = false
-
-    notifyComplete(wasFocus)
   }
 
   function notifyComplete(focusJustEnded: boolean) {
-    if (Notification.permission === 'granted') {
-      new Notification('Pomodoro', {
-        body: focusJustEnded ? 'Focus complete! Take a break.' : 'Break over! Back to focus.',
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(t.value.kinds.pomodoro, {
+        body: focusJustEnded ? t.value.focusEnd : t.value.breakEnd,
       })
     }
     playSound()
@@ -126,11 +110,15 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
     const now = Date.now()
     const elapsed = Math.floor((now - t.lastTickAt) / 1000)
     if (elapsed < 1) return
-    t.secondsLeft = Math.max(0, t.secondsLeft - elapsed)
-    t.lastTickAt = now
-    if (t.secondsLeft <= 0) {
+    t.lastTickAt += elapsed * 1000
+    t.secondsLeft -= elapsed
+    if (t.secondsLeft > 0) return
+    while (t.secondsLeft <= 0) {
+      const overrun = -t.secondsLeft
       completePhase(tileId)
+      t.secondsLeft -= overrun
     }
+    notifyComplete(t.phase !== 'focus')
   }
 
   function catchUpAll() {
@@ -156,8 +144,6 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
     pauseTimer,
     resumeTimer,
     resetTimer,
-    tickAll,
-    completePhase,
     catchUp,
     catchUpAll,
     removeTimer,

@@ -1,177 +1,40 @@
 <script setup lang="ts">
+import { useI18n } from '@/i18n'
 import { computed, onMounted } from 'vue'
-import { Icon } from '@iconify/vue'
-import type { MetroTile } from '@/types/tile'
 import { usePomodoroStore } from '@/stores/pomodoro'
-import type { PomodoroPhase } from '@/types/pomodoro'
+import type { MetroTile } from '@/types/tile'
+import MetroIcon from '../MetroIcon.vue'
 
-const props = defineProps<{
-  tile: MetroTile
-  editing: boolean
-}>()
-
+const props = defineProps<{ title: string; tile: MetroTile; editing: boolean }>()
 const store = usePomodoroStore()
-
-onMounted(() => {
-  store.initTimer(props.tile.id)
-  store.requestNotificationPermission()
-})
-
+onMounted(() => store.initTimer(props.tile.id))
 const timer = computed(() => store.timers[props.tile.id])
-
-const displayTime = computed(() => {
-  if (!timer.value) return '25:00'
-  const total = timer.value.secondsLeft
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+const active = computed(() => timer.value && timer.value.phase !== 'idle' && !timer.value.paused)
+const time = computed(() => {
+  const seconds = timer.value?.secondsLeft ?? 1500
+  return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 })
-
-const phaseColors: Record<PomodoroPhase, string> = {
-  idle: '#881798',
-  focus: '#107c10',
-  shortBreak: '#0078d7',
-  longBreak: '#881798',
-}
-
-const phaseLabels: Record<PomodoroPhase, string> = {
-  idle: '🍅 POMODORO',
-  focus: '🍅 FOCUS',
-  shortBreak: '☕ BREAK',
-  longBreak: '☕ LONG BREAK',
-}
-
-const tileColor = computed(() => {
-  if (!timer.value) return props.tile.color
-  return phaseColors[timer.value.phase] || props.tile.color
-})
-
-const phaseLabel = computed(() => {
-  if (!timer.value) return ''
-  return phaseLabels[timer.value.phase]
-})
-
-const roundInfo = computed(() => {
-  if (!timer.value || timer.value.phase === 'idle') return ''
-  return `${timer.value.currentRound}/${timer.value.totalRounds}`
-})
-
-function handleAction() {
-  if (props.editing) return
-  if (!timer.value) return
+const { t } = useI18n()
+function toggle() {
+  const id = props.tile.id
   if (timer.value.phase === 'idle') {
-    store.startTimer(props.tile.id)
-  } else if (timer.value.paused) {
-    store.resumeTimer(props.tile.id)
-  } else {
-    store.pauseTimer(props.tile.id)
-  }
-}
-
-function handleReset() {
-  if (props.editing) return
-  store.resetTimer(props.tile.id)
+    store.startTimer(id)
+    store.requestNotificationPermission()
+  } else if (active.value) store.pauseTimer(id)
+  else store.resumeTimer(id)
 }
 </script>
 
 <template>
-  <button
-    class="tile-hit-area pomodoro-tile"
-    :style="{ backgroundColor: tileColor }"
-    type="button"
-    :disabled="editing"
-    @click="handleAction"
-  >
-    <div class="pomodoro-header">
-      <span class="pomodoro-phase-label">{{ phaseLabel }}</span>
-      <span class="pomodoro-round" v-if="roundInfo">{{ roundInfo }}</span>
-    </div>
-
-    <strong class="pomodoro-timer">{{ displayTime }}</strong>
-
-    <div class="pomodoro-controls" @click.stop>
-      <button
-        class="pomodoro-btn"
-        type="button"
-        :disabled="editing"
-        @click="handleAction"
-      >
-        <Icon
-          v-if="!timer || timer.phase === 'idle' || timer.paused"
-          icon="lucide:play"
-          class="size-5"
-        />
-        <Icon v-else icon="lucide:pause" class="size-5" />
-      </button>
-      <button
-        class="pomodoro-btn"
-        type="button"
-        :disabled="editing"
-        @click="handleReset"
-      >
-        <Icon icon="lucide:refresh-ccw" class="size-5" />
-      </button>
-    </div>
+  <button class="tile-face focus-tile" :disabled="editing" :aria-label="(active ? t.pause : t.start + ' ') + title" @click="toggle">
+    <span class="focus-readout">
+      <span class="digits">{{ time }}</span>
+      <small v-if="timer">{{ timer.paused ? t.paused : t.phase[timer.phase] }} · {{ timer.currentRound + 1 }}/{{ timer.totalRounds }}</small>
+    </span>
+    <MetroIcon class="round-icon" :name="active ? 'pause' : 'play'" />
+    <span class="tile-label">{{ title }}</span>
+  </button>
+  <button v-if="!editing && timer && timer.phase !== 'idle'" class="timer-reset" :aria-label="t.resetTimer" @click="store.resetTimer(tile.id)">
+    <MetroIcon name="reset" />
   </button>
 </template>
-
-<style scoped>
-.pomodoro-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  padding: 12px;
-  color: white;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.3s;
-}
-
-.pomodoro-header {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  font-size: 11px;
-  opacity: 0.8;
-}
-
-.pomodoro-timer {
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: 2px;
-  line-height: 1;
-}
-
-.pomodoro-controls {
-  display: flex;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.pomodoro-btn {
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.pomodoro-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.pomodoro-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-</style>

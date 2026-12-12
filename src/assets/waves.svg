@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="a" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#41ceff" stop-opacity=".28"/>
+      <stop offset=".52" stop-color="#40c6ff" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#3ee3ff" stop-opacity=".34"/>
+    </linearGradient>
+    <linearGradient id="b" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#5ceeff" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#4a85ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#a)" d="M0 603C460 843 954 1032 1440 342V900H0Z"/>
+  <path fill="url(#b)" opacity=".74" d="M0 686C640 944 1160 922 1440 271C1215 913 553 1008 0 731Z"/>
+  <path fill="url(#a)" d="M0 789Q690 1050 1440 485V900H0Z"/>
+  <path fill="#101767" opacity=".19" d="M0 732C379 898 1030 980 1440 676V900H0Z"/>
+  <path fill="url(#a)" opacity=".6" d="M0 870C570 942 1177 827 1440 407C1260 799 662 960 0 909Z"/>
+  <g fill="none" stroke="#8bdfff" opacity=".25">
+    <path d="M0 651Q990 1151 1440 374"/>
+    <path d="M0 756C514 952 1212 882 1440 292"/>
+    <path d="M0 787Q730 1090 1440 460"/>
+    <path d="M0 912Q1060 930 1440 492"/>
+  </g>
+</svg>

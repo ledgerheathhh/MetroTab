@@ -1,16 +1,16 @@
+export type Locale = 'zh-CN' | 'en'
+
 export type ThemeMode = 'light' | 'dark'
 
 export type SearchEngine = 'bing' | 'google' | 'baidu' | 'duckduckgo' | 'github'
 
 export interface AppConfig {
+  locale: Locale
   theme: ThemeMode
   searchEngine: SearchEngine
-  showSeconds: boolean
-  wallpaper: {
-    mode: 'gradient' | 'image' | 'solid'
-    imageUrl: string
-    solidColor: string
-  }
+  showClockSeconds: boolean
+  accentColor: string
+  wallpaperUrl: string
 }
 
 export interface ConfigExportData {
